@@ -35,3 +35,8 @@
 .left-panel-clock {
     spacing: 0px;
 }
+
+.left-panel-popup {
+    -boxpointer-gap: 0px;
+    -arrow-rise: 8px;
+}

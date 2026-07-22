@@ -95,6 +95,17 @@ export default class LeftPanelExtension extends Extension {
         const qs = this._quickSettings;
         const dmMenu = this._dateMenu;
 
+        if (dmMenu.menu?._boxPointer) {
+            dmMenu.menu._boxPointer._userArrowSide = St.Side.LEFT;
+            dmMenu.menu._boxPointer.updateArrowSide(St.Side.LEFT);
+            dmMenu.menu._boxPointer.add_style_class_name('left-panel-popup');
+        }
+        if (qs.menu?._boxPointer) {
+            qs.menu._boxPointer._userArrowSide = St.Side.LEFT;
+            qs.menu._boxPointer.updateArrowSide(St.Side.LEFT);
+            qs.menu._boxPointer.add_style_class_name('left-panel-popup');
+        }
+
         this._indicatorChildren = [...qs._indicators];
 
         const row1 = new St.BoxLayout({
