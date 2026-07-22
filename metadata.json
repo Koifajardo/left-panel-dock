@@ -2,6 +2,5 @@
   "name": "Left Panel",
   "description": "Quita la barra superior y mueve el reloj y los botones de estado a una barra lateral izquierda",
   "uuid": "leftpanel@fajardo",
-  "shell-version": ["46"],
-  "version": 1
+  "shell-version": ["46"]
 }

@@ -1,6 +1,8 @@
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Clutter from 'gi://Clutter';
@@ -12,23 +14,27 @@ export default class LeftPanelExtension extends Extension {
         this._retryId = 0;
         this._clockTimerId = 0;
 
-        const dateMenu = Main.panel.statusArea.dateMenu;
-        const quickSettings = Main.panel.statusArea.quickSettings;
-        this._dateMenu = dateMenu;
-        this._quickSettings = quickSettings;
+        try {
+            const dateMenu = Main.panel.statusArea.dateMenu;
+            const quickSettings = Main.panel.statusArea.quickSettings;
+            this._dateMenu = dateMenu;
+            this._quickSettings = quickSettings;
 
-        this._saveWidget(dateMenu.container);
-        this._saveWidget(quickSettings.container);
+            this._saveWidget(dateMenu.container);
+            this._saveWidget(quickSettings.container);
 
-        this._removeFromParent(dateMenu.container);
-        this._removeFromParent(quickSettings.container);
+            this._removeFromParent(dateMenu.container);
+            this._removeFromParent(quickSettings.container);
 
-        this._originalUpdatePanel = Main.panel._updatePanel;
-        Main.panel._updatePanel = () => {};
+            this._originalUpdatePanel = Main.panel._updatePanel;
+            Main.panel._updatePanel = () => {};
 
-        Main.panel.hide();
+            Main.panel.hide();
 
-        this._addToDock();
+            this._addToDock();
+        } catch (e) {
+            logError(e, 'leftpanel enable');
+        }
     }
 
     async _addToDock() {
@@ -60,26 +66,42 @@ export default class LeftPanelExtension extends Extension {
         const showAppsIcon = dash._showAppsIcon;
         const qs = this._quickSettings;
         const dm = this._dateMenu;
-        const dockIconSize = dash.iconSize;
+        const iconSize = dash.iconSize;
 
-        const indicatorLabel = qs._indicators.get_first_child();
-        if (indicatorLabel)
-            indicatorLabel.hide();
+        this._indicatorChildren = [...qs._indicators];
+        for (const child of this._indicatorChildren) {
+            if (child !== qs._network && child !== qs._volumeOutput && child !== qs._system)
+                child.hide();
+        }
 
-        qs.container.add_style_class_name('left-panel-status');
-        qs.container.x_expand = true;
-        qs.x_expand = true;
-        this._originalIndicatorsLayout = qs._indicators.layout_manager;
-        qs._indicators.layout_manager = new Clutter.FlowLayout({
-            orientation: Clutter.Orientation.HORIZONTAL,
-            homogeneous: false,
-            column_spacing: 4,
-            row_spacing: 4,
+        if (qs._system && qs._system._percentageLabel) {
+            qs._system._percentageLabel.visible = true;
+        }
+
+        const row1 = new St.BoxLayout({
+            x_align: Clutter.ActorAlign.CENTER, x_expand: true,
         });
-        qs._indicators.x_expand = true;
-        qs._indicators.y_expand = true;
-        qs._indicators.x_align = Clutter.ActorAlign.CENTER;
-        qs._indicators.add_style_class_name('left-panel-indicators');
+        for (const c of [qs._network, qs._volumeOutput]) {
+            if (c) {
+                if (c.get_parent() === qs._indicators)
+                    qs._indicators.remove_child(c);
+                row1.add_child(c);
+            }
+        }
+
+        this._originalIndicatorsLayout = qs._indicators.layout_manager;
+        qs._indicators.vertical = true;
+        qs._indicators.remove_all_children();
+        qs._indicators.add_child(row1);
+        qs._indicators.add_child(qs._system);
+        qs.container.add_style_class_name('left-panel-status');
+        this._applyWidth(iconSize);
+        this._dockSettings = new Gio.Settings({schema_id: 'org.gnome.shell.extensions.dash-to-dock'});
+        this._dockSettingsId = this._dockSettings.connect('changed::dash-max-icon-size', () => {
+            const newSize = this._dockSettings.get_int('dash-max-icon-size');
+            if (newSize > 0)
+                this._applyWidth(newSize);
+        });
 
         const dateLabel = new St.Label({
             text: '', style_class: 'left-panel-date',
@@ -159,6 +181,19 @@ export default class LeftPanelExtension extends Extension {
         }
     }
 
+    _applyWidth(w) {
+        const qs = this._quickSettings;
+        const dm = this._dateMenu;
+        if (qs) {
+            qs.container.x_expand = false;
+            qs.container.set_width(w);
+        }
+        if (dm) {
+            dm.container.x_expand = false;
+            dm.container.set_width(w);
+        }
+    }
+
     disable() {
         if (this._retryId) {
             GLib.source_remove(this._retryId);
@@ -196,9 +231,19 @@ export default class LeftPanelExtension extends Extension {
         }
         if (this._quickSettings) {
             this._quickSettings.container.remove_style_class_name('left-panel-status');
-            const indicatorLabel = this._quickSettings._indicators.get_first_child();
-            if (indicatorLabel)
-                indicatorLabel.show();
+            this._quickSettings.container.set_style(null);
+            for (const c of this._quickSettings.container.get_constraints())
+                this._quickSettings.container.remove_constraint(c);
+            if (this._indicatorChildren) {
+                this._quickSettings._indicators.remove_all_children();
+                for (const child of this._indicatorChildren) {
+                    child.show();
+                    this._quickSettings._indicators.add_child(child);
+                }
+                this._indicatorChildren = null;
+            }
+            if (this._quickSettings._system)
+                this._quickSettings._system.vertical = false;
             this._quickSettings._indicators.vertical = false;
             if (this._originalIndicatorsLayout) {
                 this._quickSettings._indicators.layout_manager =
@@ -215,6 +260,13 @@ export default class LeftPanelExtension extends Extension {
                 }
                 this._quickSettings.setMenu(restored);
             }
+        }
+
+        if (this._dockSettings) {
+            if (this._dockSettingsId)
+                this._dockSettings.disconnect(this._dockSettingsId);
+            this._dockSettings.run_dispose();
+            this._dockSettings = null;
         }
 
         for (const s of this._saved) {
