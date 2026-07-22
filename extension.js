@@ -1,7 +1,5 @@
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
-
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
@@ -31,6 +29,7 @@ export default class LeftPanelExtension extends Extension {
 
             Main.panel.hide();
 
+            this._fixRunCommand();
             this._addToDock();
         } catch (e) {
             logError(e, 'leftpanel enable');
@@ -127,17 +126,8 @@ export default class LeftPanelExtension extends Extension {
 
         dm.container.add_style_class_name('left-panel-date-container');
 
-        const oldMenu = dm.menu;
-        const newMenu = new PopupMenu.PopupMenu(dm, 0.5, St.Side.RIGHT, 0);
-        if (oldMenu) {
-            const children = oldMenu.box.get_children();
-            for (const child of children) {
-                oldMenu.box.remove_child(child);
-                newMenu.box.add_child(child);
-            }
-            dm.setMenu(newMenu);
-        }
-        this._oldDateMenu = oldMenu;
+        if (dm.menu)
+            dm.menu._side = St.Side.RIGHT;
 
         this._clockBox = clockBox;
         this._clockDate = dateLabel;
@@ -157,17 +147,8 @@ export default class LeftPanelExtension extends Extension {
 
         this._qsContainer = qs.container;
 
-        const oldQsMenu = qs.menu;
-        const newQsMenu = new PopupMenu.PopupMenu(qs, 0.5, St.Side.RIGHT, 0);
-        if (oldQsMenu) {
-            const qsChildren = oldQsMenu.box.get_children();
-            for (const child of qsChildren) {
-                oldQsMenu.box.remove_child(child);
-                newQsMenu.box.add_child(child);
-            }
-            qs.setMenu(newQsMenu);
-        }
-        this._oldQsMenu = oldQsMenu;
+        if (qs.menu)
+            qs.menu._side = St.Side.RIGHT;
     }
 
     _updateClock() {
@@ -191,6 +172,26 @@ export default class LeftPanelExtension extends Extension {
         if (dm) {
             dm.container.x_expand = false;
             dm.container.set_width(w);
+        }
+    }
+
+    _fixRunCommand() {
+        try {
+            const rd = Main.panel._runDialog;
+            if (rd) {
+                const orig = rd._getPosition.bind(rd);
+                rd._getPosition = () => {
+                    const [w, h] = global.stage.get_size();
+                    return {
+                        x: Math.round((w - 400) / 2),
+                        y: Math.round((h - 300) / 3),
+                        width: 400,
+                        height: 300,
+                    };
+                };
+            }
+        } catch (e) {
+            logError(e, 'leftpanel fixRunCommand');
         }
     }
 
@@ -218,16 +219,8 @@ export default class LeftPanelExtension extends Extension {
 
         if (this._dateMenu) {
             this._dateMenu.container.remove_style_class_name('left-panel-date-container');
-            if (this._dateMenu.menu) {
-                const cur = this._dateMenu.menu;
-                const restored = new PopupMenu.PopupMenu(this._dateMenu, 0.5, St.Side.TOP, 0);
-                const kids = cur.box.get_children();
-                for (const k of kids) {
-                    cur.box.remove_child(k);
-                    restored.box.add_child(k);
-                }
-                this._dateMenu.setMenu(restored);
-            }
+            if (this._dateMenu.menu)
+                this._dateMenu.menu._side = St.Side.TOP;
         }
         if (this._quickSettings) {
             this._quickSettings.container.remove_style_class_name('left-panel-status');
@@ -250,16 +243,8 @@ export default class LeftPanelExtension extends Extension {
                     this._originalIndicatorsLayout;
                 this._originalIndicatorsLayout = null;
             }
-            if (this._quickSettings.menu) {
-                const cur = this._quickSettings.menu;
-                const restored = new PopupMenu.PopupMenu(this._quickSettings, 0.0, St.Side.TOP, 0);
-                const kids = cur.box.get_children();
-                for (const k of kids) {
-                    cur.box.remove_child(k);
-                    restored.box.add_child(k);
-                }
-                this._quickSettings.setMenu(restored);
-            }
+            if (this._quickSettings.menu)
+                this._quickSettings.menu._side = St.Side.TOP;
         }
 
         if (this._dockSettings) {
