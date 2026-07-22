@@ -38,104 +38,113 @@ export default class LeftPanelExtension extends Extension {
         Main.panel.show();
     }
 
+    _tryDock() {
+        if (this._disabled) return;
+        if (!this._dockExt || !this._dockExt.dir) {
+            this._scheduleRetry();
+            return;
+        }
+        try {
+            const uri = this._dockExt.dir.get_child('extension.js').get_uri();
+            import(uri).then(mod => {
+                if (this._disabled) return;
+                this._onDockModule(mod);
+            }).catch(() => {
+                this._scheduleRetry();
+            });
+        } catch (e) {
+            this._scheduleRetry();
+        }
+    }
+
+    _onDockModule(mod) {
+        const dm = mod.dockManager;
+        if (!dm || !dm.mainDock || !dm.mainDock.dash) {
+            this._scheduleRetry();
+            return;
+        }
+
+        const dash = dm.mainDock.dash;
+        const boxContainer = dash._boxContainer;
+        const showAppsIcon = dash._showAppsIcon;
+        const qs = this._quickSettings;
+        const dmMenu = this._dateMenu;
+        const iconSize = dash.iconSize;
+
+        this._indicatorChildren = [...qs._indicators];
+        const row1 = new St.BoxLayout({
+            x_align: Clutter.ActorAlign.CENTER, x_expand: true,
+        });
+        for (const c of [qs._network, qs._volumeOutput]) {
+            if (c && c.get_parent() === qs._indicators) {
+                qs._indicators.remove_child(c);
+                row1.add_child(c);
+            }
+        }
+        for (const child of this._indicatorChildren) {
+            if (child !== qs._network && child !== qs._volumeOutput && child !== qs._system)
+                child.hide();
+        }
+
+        qs._indicators.vertical = true;
+        qs._indicators.remove_all_children();
+        qs._indicators.add_child(row1);
+        qs._indicators.add_child(qs._system);
+
+        if (qs._system && qs._system._percentageLabel)
+            qs._system._percentageLabel.visible = true;
+
+        qs.container.add_style_class_name('left-panel-status');
+        qs.container.set_width(iconSize);
+
+        const dateLabel = new St.Label({
+            text: '', style_class: 'left-panel-date',
+            x_expand: true, x_align: Clutter.ActorAlign.CENTER,
+        });
+        const timeLabel = new St.Label({
+            text: '', style_class: 'left-panel-time',
+            x_expand: true, x_align: Clutter.ActorAlign.CENTER,
+        });
+        const clockBox = new St.BoxLayout({
+            vertical: true, style_class: 'left-panel-clock',
+            x_expand: true, y_expand: false,
+        });
+        clockBox.add_child(dateLabel);
+        clockBox.add_child(timeLabel);
+
+        const origChild = dmMenu.get_first_child();
+        if (origChild) {
+            dmMenu.remove_child(origChild);
+            dmMenu.add_child(clockBox);
+        }
+
+        dmMenu.container.add_style_class_name('left-panel-date-container');
+        dmMenu.container.set_width(iconSize);
+
+        this._clockBox = clockBox;
+        this._clockDate = dateLabel;
+        this._clockTime = timeLabel;
+        this._updateClock();
+        this._clockTimerId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 30, () => {
+            this._updateClock();
+            return GLib.SOURCE_CONTINUE;
+        });
+
+        boxContainer.insert_child_at_index(qs.container, 0);
+        if (showAppsIcon.get_parent() === boxContainer)
+            boxContainer.insert_child_above(dmMenu.container, showAppsIcon);
+        else
+            boxContainer.add_child(dmMenu.container);
+
+        this._qsContainer = qs.container;
+    }
+
     _scheduleRetry() {
         this._retryId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => {
             this._retryId = 0;
             this._tryDock();
             return GLib.SOURCE_REMOVE;
         });
-    }
-
-    _tryDock() {
-        if (this._disabled) return;
-        if (!this._dockExt || !this._dockExt.stateObj || !this._dockExt.dir) {
-            this._scheduleRetry();
-            return;
-        }
-        try {
-            const dm = this._dockExt.stateObj.dockManager;
-            if (!dm || !dm.mainDock || !dm.mainDock.dash) {
-                this._scheduleRetry();
-                return;
-            }
-
-            const dash = dm.mainDock.dash;
-            const boxContainer = dash._boxContainer;
-            const showAppsIcon = dash._showAppsIcon;
-            const qs = this._quickSettings;
-            const dmMenu = this._dateMenu;
-            const iconSize = dash.iconSize;
-
-            this._indicatorChildren = [...qs._indicators];
-            const row1 = new St.BoxLayout({
-                x_align: Clutter.ActorAlign.CENTER, x_expand: true,
-            });
-            for (const c of [qs._network, qs._volumeOutput]) {
-                if (c && c.get_parent() === qs._indicators) {
-                    qs._indicators.remove_child(c);
-                    row1.add_child(c);
-                }
-            }
-            for (const child of this._indicatorChildren) {
-                if (child !== qs._network && child !== qs._volumeOutput && child !== qs._system)
-                    child.hide();
-            }
-
-            qs._indicators.vertical = true;
-            qs._indicators.remove_all_children();
-            qs._indicators.add_child(row1);
-            qs._indicators.add_child(qs._system);
-
-            if (qs._system && qs._system._percentageLabel)
-                qs._system._percentageLabel.visible = true;
-
-            qs.container.add_style_class_name('left-panel-status');
-            qs.container.set_width(iconSize);
-
-            const dateLabel = new St.Label({
-                text: '', style_class: 'left-panel-date',
-                x_expand: true, x_align: Clutter.ActorAlign.CENTER,
-            });
-            const timeLabel = new St.Label({
-                text: '', style_class: 'left-panel-time',
-                x_expand: true, x_align: Clutter.ActorAlign.CENTER,
-            });
-            const clockBox = new St.BoxLayout({
-                vertical: true, style_class: 'left-panel-clock',
-                x_expand: true, y_expand: false,
-            });
-            clockBox.add_child(dateLabel);
-            clockBox.add_child(timeLabel);
-
-            const origChild = dmMenu.get_first_child();
-            if (origChild) {
-                dmMenu.remove_child(origChild);
-                dmMenu.add_child(clockBox);
-            }
-
-            dmMenu.container.add_style_class_name('left-panel-date-container');
-            dmMenu.container.set_width(iconSize);
-
-            this._clockBox = clockBox;
-            this._clockDate = dateLabel;
-            this._clockTime = timeLabel;
-            this._updateClock();
-            this._clockTimerId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 30, () => {
-                this._updateClock();
-                return GLib.SOURCE_CONTINUE;
-            });
-
-            boxContainer.insert_child_at_index(qs.container, 0);
-            if (showAppsIcon.get_parent() === boxContainer)
-                boxContainer.insert_child_above(dmMenu.container, showAppsIcon);
-            else
-                boxContainer.add_child(dmMenu.container);
-
-            this._qsContainer = qs.container;
-        } catch (e) {
-            logError(e, 'leftpanel dock');
-            this._scheduleRetry();
-        }
     }
 
     _updateClock() {
