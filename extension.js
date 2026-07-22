@@ -35,7 +35,9 @@ export default class LeftPanelExtension extends Extension {
                     const dm = mod?.DockManager?.getDefault?.();
                     const dash = dm?.mainDock?.dash;
                     if (dash && dash._boxContainer) {
+                        this._dockManager = dm;
                         this._integrateDock(dash);
+                        this._connectIconSizeChange();
                         return;
                     }
                 } catch (e) {}
@@ -114,19 +116,24 @@ export default class LeftPanelExtension extends Extension {
             return;
         }
 
-        const row1 = new St.BoxLayout({
+        const horizontal = iconSize >= 48;
+        this._row1 = new St.BoxLayout({
+            vertical: !horizontal,
             x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.CENTER,
             x_expand: true,
+            style_class: 'left-panel-indicators-row',
         });
+        this._row1.style = horizontal ? 'spacing: 6px;' : 'spacing: 2px;';
         for (const c of [qs._network, qs._volumeOutput]) {
             const parent = c.get_parent();
             if (parent) parent.remove_child(c);
-            row1.add_child(c);
+            this._row1.add_child(c);
         }
 
         qs._indicators.vertical = true;
         qs._indicators.remove_all_children();
-        qs._indicators.add_child(row1);
+        qs._indicators.add_child(this._row1);
 
         if (qs._system && qs._system._indicator && qs._system._percentageLabel) {
             const sys = qs._system;
@@ -214,6 +221,23 @@ export default class LeftPanelExtension extends Extension {
         this._dockDash = dash;
     }
 
+    _connectIconSizeChange() {
+        if (!this._dockManager?.settings) return;
+        this._iconSizeId = this._dockManager.settings.connect(
+            'changed::dash-max-icon-size', () => this._updateLayout());
+    }
+
+    _updateLayout() {
+        if (!this._row1 || !this._dockDash) return;
+        const iconSize = this._dockDash.iconSize;
+        const horizontal = iconSize >= 48;
+        this._row1.vertical = !horizontal;
+        this._row1.style = horizontal ? 'spacing: 6px;' : 'spacing: 2px;';
+        this._qsContainer.set_width(iconSize);
+        if (this._dmContainer)
+            this._dmContainer.set_width(iconSize);
+    }
+
     _updateClock() {
         if (!this._clockDate || !this._clockTime) return;
         try {
@@ -224,6 +248,11 @@ export default class LeftPanelExtension extends Extension {
     }
 
     disable() {
+        if (this._iconSizeId && this._dockManager?.settings) {
+            this._dockManager.settings.disconnect(this._iconSizeId);
+            this._iconSizeId = 0;
+        }
+
         if (this._clockTimerId) {
             GLib.source_remove(this._clockTimerId);
             this._clockTimerId = 0;
