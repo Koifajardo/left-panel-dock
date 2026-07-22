@@ -206,87 +206,91 @@ export default class LeftPanelExtension extends Extension {
     }
 
     disable() {
-        if (this._retryId) {
-            GLib.source_remove(this._retryId);
-            this._retryId = 0;
-        }
-        if (this._clockTimerId) {
-            GLib.source_remove(this._clockTimerId);
-            this._clockTimerId = 0;
-        }
-
-        if (this._qsContainer) {
-            this._removeFromParent(this._qsContainer);
-            this._qsContainer = null;
-        }
-
-        if (this._clockBox && this._dateMenuOriginalChild) {
-            this._dateMenu.remove_child(this._clockBox);
-            this._dateMenu.add_child(this._dateMenuOriginalChild);
-            this._clockBox = null;
-            this._dateMenuOriginalChild = null;
-        }
-
-        if (this._dateMenu) {
-            this._dateMenu.container.remove_style_class_name('left-panel-date-container');
-            if (this._dateMenu.menu) {
-                const bp = this._dateMenu.menu._boxPointer;
-                bp._userArrowSide = St.Side.TOP;
-                bp._arrowSide = St.Side.TOP;
-                this._dateMenu.menu._arrowSide = St.Side.TOP;
-                bp.setPosition(this._dateMenu.menu.sourceActor, this._dateMenu.menu._arrowAlignment);
+        try {
+            if (this._retryId) {
+                GLib.source_remove(this._retryId);
+                this._retryId = 0;
             }
-        }
-        if (this._quickSettings) {
-            this._quickSettings.container.remove_style_class_name('left-panel-status');
-            this._quickSettings.container.set_style(null);
-            for (const c of this._quickSettings.container.get_constraints())
-                this._quickSettings.container.remove_constraint(c);
-            if (this._indicatorChildren) {
-                this._quickSettings._indicators.remove_all_children();
-                for (const child of this._indicatorChildren) {
-                    child.show();
-                    this._quickSettings._indicators.add_child(child);
+            if (this._clockTimerId) {
+                GLib.source_remove(this._clockTimerId);
+                this._clockTimerId = 0;
+            }
+
+            if (this._qsContainer) {
+                this._removeFromParent(this._qsContainer);
+                this._qsContainer = null;
+            }
+
+            if (this._clockBox && this._dateMenuOriginalChild) {
+                this._dateMenu.remove_child(this._clockBox);
+                this._dateMenu.add_child(this._dateMenuOriginalChild);
+                this._clockBox = null;
+                this._dateMenuOriginalChild = null;
+            }
+
+            if (this._dateMenu) {
+                this._dateMenu.container.remove_style_class_name('left-panel-date-container');
+                if (this._dateMenu.menu) {
+                    const bp = this._dateMenu.menu._boxPointer;
+                    bp._userArrowSide = St.Side.TOP;
+                    bp._arrowSide = St.Side.TOP;
+                    this._dateMenu.menu._arrowSide = St.Side.TOP;
+                    bp.setPosition(this._dateMenu.menu.sourceActor, this._dateMenu.menu._arrowAlignment);
                 }
-                this._indicatorChildren = null;
             }
-            if (this._quickSettings._system)
-                this._quickSettings._system.vertical = false;
-            this._quickSettings._indicators.vertical = false;
-            if (this._originalIndicatorsLayout) {
-                this._quickSettings._indicators.layout_manager =
-                    this._originalIndicatorsLayout;
-                this._originalIndicatorsLayout = null;
+            if (this._quickSettings) {
+                this._quickSettings.container.remove_style_class_name('left-panel-status');
+                this._quickSettings.container.set_style(null);
+                for (const c of this._quickSettings.container.get_constraints())
+                    this._quickSettings.container.remove_constraint(c);
+                if (this._indicatorChildren) {
+                    this._quickSettings._indicators.remove_all_children();
+                    for (const child of this._indicatorChildren) {
+                        child.show();
+                        this._quickSettings._indicators.add_child(child);
+                    }
+                    this._indicatorChildren = null;
+                }
+                if (this._quickSettings._system)
+                    this._quickSettings._system.vertical = false;
+                this._quickSettings._indicators.vertical = false;
+                if (this._originalIndicatorsLayout) {
+                    this._quickSettings._indicators.layout_manager =
+                        this._originalIndicatorsLayout;
+                    this._originalIndicatorsLayout = null;
+                }
+                if (this._quickSettings.menu) {
+                    const bp = this._quickSettings.menu._boxPointer;
+                    bp._userArrowSide = St.Side.TOP;
+                    bp._arrowSide = St.Side.TOP;
+                    this._quickSettings.menu._arrowSide = St.Side.TOP;
+                    bp.setPosition(this._quickSettings.menu.sourceActor, this._quickSettings.menu._arrowAlignment);
+                }
             }
-            if (this._quickSettings.menu) {
-                const bp = this._quickSettings.menu._boxPointer;
-                bp._userArrowSide = St.Side.TOP;
-                bp._arrowSide = St.Side.TOP;
-                this._quickSettings.menu._arrowSide = St.Side.TOP;
-                bp.setPosition(this._quickSettings.menu.sourceActor, this._quickSettings.menu._arrowAlignment);
+
+            if (this._dockSettings) {
+                if (this._dockSettingsId)
+                    this._dockSettings.disconnect(this._dockSettingsId);
+                this._dockSettings.run_dispose();
+                this._dockSettings = null;
             }
-        }
 
-        if (this._dockSettings) {
-            if (this._dockSettingsId)
-                this._dockSettings.disconnect(this._dockSettingsId);
-            this._dockSettings.run_dispose();
-            this._dockSettings = null;
-        }
+            for (const s of this._saved) {
+                if (!s.widget) continue;
+                const p = s.widget.get_parent();
+                if (p) p.remove_child(s.widget);
+                s.parent.insert_child_at_index(s.widget, s.index);
+            }
+            this._saved = [];
 
-        for (const s of this._saved) {
-            if (!s.widget) continue;
-            const p = s.widget.get_parent();
-            if (p) p.remove_child(s.widget);
-            s.parent.insert_child_at_index(s.widget, s.index);
-        }
-        this._saved = [];
+            Main.panel.show();
 
-        Main.panel.show();
-
-        if (this._originalUpdatePanel) {
-            Main.panel._updatePanel = this._originalUpdatePanel;
-            this._originalUpdatePanel = null;
+            if (this._originalUpdatePanel) {
+                Main.panel._updatePanel = this._originalUpdatePanel;
+                this._originalUpdatePanel = null;
+            }
+        } catch (e) {
+            logError(e, 'leftpanel disable');
         }
     }
 
