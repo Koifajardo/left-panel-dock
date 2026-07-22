@@ -126,8 +126,10 @@ export default class LeftPanelExtension extends Extension {
 
         dm.container.add_style_class_name('left-panel-date-container');
 
-        if (dm.menu)
+        if (dm.menu) {
             dm.menu._side = St.Side.RIGHT;
+            dm.menu._boxPointer.arrowSide = St.Side.RIGHT;
+        }
 
         this._clockBox = clockBox;
         this._clockDate = dateLabel;
@@ -147,8 +149,10 @@ export default class LeftPanelExtension extends Extension {
 
         this._qsContainer = qs.container;
 
-        if (qs.menu)
+        if (qs.menu) {
             qs.menu._side = St.Side.RIGHT;
+            qs.menu._boxPointer.arrowSide = St.Side.RIGHT;
+        }
     }
 
     _updateClock() {
@@ -219,8 +223,10 @@ export default class LeftPanelExtension extends Extension {
 
         if (this._dateMenu) {
             this._dateMenu.container.remove_style_class_name('left-panel-date-container');
-            if (this._dateMenu.menu)
+            if (this._dateMenu.menu) {
                 this._dateMenu.menu._side = St.Side.TOP;
+                this._dateMenu.menu._boxPointer.arrowSide = St.Side.TOP;
+            }
         }
         if (this._quickSettings) {
             this._quickSettings.container.remove_style_class_name('left-panel-status');
@@ -243,8 +249,10 @@ export default class LeftPanelExtension extends Extension {
                     this._originalIndicatorsLayout;
                 this._originalIndicatorsLayout = null;
             }
-            if (this._quickSettings.menu)
+            if (this._quickSettings.menu) {
                 this._quickSettings.menu._side = St.Side.TOP;
+                this._quickSettings.menu._boxPointer.arrowSide = St.Side.TOP;
+            }
         }
 
         if (this._dockSettings) {
