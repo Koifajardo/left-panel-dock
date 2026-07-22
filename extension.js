@@ -1,79 +1,105 @@
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import Gio from 'gi://Gio';
-import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
+import Clutter from 'gi://Clutter';
 
 export default class LeftPanelExtension extends Extension {
     enable() {
-        this._retryId = 0;
         this._clockTimerId = 0;
+        this._integrated = false;
+        this._retryCount = 0;
 
-        GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
-            this._init();
+        this._dateMenu = Main.panel.statusArea.dateMenu;
+        this._quickSettings = Main.panel.statusArea.quickSettings;
+
+        Main.panel._updatePanel = () => {};
+        Main.panel.hide();
+
+        this._findAndIntegrate();
+    }
+
+    _findAndIntegrate() {
+        if (this._integrated) return;
+        try {
+            const ub = Main.extensionManager.lookup('ubuntu-dock@ubuntu.com');
+            if (!ub?.dir) {
+                this._retry();
+                return;
+            }
+            const uri = ub.dir.get_child('docking.js').get_uri();
+
+            import(uri).then(mod => {
+                if (this._integrated) return;
+                try {
+                    const dm = mod?.DockManager?.getDefault?.();
+                    const dash = dm?.mainDock?.dash;
+                    if (dash && dash._boxContainer) {
+                        this._integrateDock(dash);
+                        return;
+                    }
+                } catch (e) {}
+
+                const fallback = this._walk(global.stage, 0);
+                if (fallback) {
+                    this._integrateDock(fallback);
+                } else {
+                    this._retry();
+                }
+            }).catch(() => {
+                const fallback = this._walk(global.stage, 0);
+                if (fallback) {
+                    this._integrateDock(fallback);
+                } else {
+                    this._retry();
+                }
+            });
+        } catch (e) {
+            this._retry();
+        }
+    }
+
+    _retry() {
+        if (this._integrated) return;
+        this._retryCount++;
+        if (this._retryCount > 120) return;
+        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, () => {
+            this._findAndIntegrate();
             return GLib.SOURCE_REMOVE;
         });
     }
 
-    _init() {
+    _walk(actor, depth) {
+        if (!actor || depth > 80) return null;
         try {
-            this._dateMenu = Main.panel.statusArea.dateMenu;
-            this._quickSettings = Main.panel.statusArea.quickSettings;
-            this._dockExt = Main.extensionManager.lookup('ubuntu-dock@ubuntu.com');
-
-            this._hidePanel();
-            this._scheduleRetry();
-        } catch (e) {
-            logError(e, 'leftpanel init');
+            if (actor.dash && actor.dash._boxContainer)
+                return actor.dash;
+        } catch (e) {}
+        let kids;
+        try { kids = actor.get_children(); } catch (e) { return null; }
+        if (!kids) return null;
+        for (let i = 0; i < kids.length; i++) {
+            const r = this._walk(kids[i], depth + 1);
+            if (r) return r;
         }
+        return null;
     }
 
-    _hidePanel() {
-        Main.panel._updatePanel = () => {};
-        Main.panel.hide();
-    }
+    _integrateDock(dash) {
+        if (this._integrated) return;
+        this._integrated = true;
 
-    _showPanel() {
-        Main.panel.show();
-    }
-
-    _tryDock() {
-        if (this._disabled) return;
-        if (!this._dockExt || !this._dockExt.dir) {
-            this._scheduleRetry();
-            return;
-        }
-        try {
-            const uri = this._dockExt.dir.get_child('extension.js').get_uri();
-            import(uri).then(mod => {
-                if (this._disabled) return;
-                this._onDockModule(mod);
-            }).catch(() => {
-                this._scheduleRetry();
-            });
-        } catch (e) {
-            this._scheduleRetry();
-        }
-    }
-
-    _onDockModule(mod) {
-        const dm = mod.dockManager;
-        if (!dm || !dm.mainDock || !dm.mainDock.dash) {
-            this._scheduleRetry();
-            return;
-        }
-
-        const dash = dm.mainDock.dash;
+        const iconSize = dash.iconSize;
         const boxContainer = dash._boxContainer;
         const showAppsIcon = dash._showAppsIcon;
         const qs = this._quickSettings;
         const dmMenu = this._dateMenu;
-        const iconSize = dash.iconSize;
 
         this._indicatorChildren = [...qs._indicators];
+
         const row1 = new St.BoxLayout({
-            x_align: Clutter.ActorAlign.CENTER, x_expand: true,
+            x_align: Clutter.ActorAlign.CENTER,
+            x_expand: true,
         });
         for (const c of [qs._network, qs._volumeOutput]) {
             if (c && c.get_parent() === qs._indicators) {
@@ -98,16 +124,21 @@ export default class LeftPanelExtension extends Extension {
         qs.container.set_width(iconSize);
 
         const dateLabel = new St.Label({
-            text: '', style_class: 'left-panel-date',
-            x_expand: true, x_align: Clutter.ActorAlign.CENTER,
+            text: '',
+            style_class: 'left-panel-date',
+            x_expand: true,
+            x_align: Clutter.ActorAlign.CENTER,
         });
         const timeLabel = new St.Label({
-            text: '', style_class: 'left-panel-time',
-            x_expand: true, x_align: Clutter.ActorAlign.CENTER,
+            text: '',
+            style_class: 'left-panel-time',
+            x_expand: true,
+            x_align: Clutter.ActorAlign.CENTER,
         });
         const clockBox = new St.BoxLayout({
-            vertical: true, style_class: 'left-panel-clock',
-            x_expand: true, y_expand: false,
+            vertical: true,
+            style_class: 'left-panel-clock',
+            x_expand: true,
         });
         clockBox.add_child(dateLabel);
         clockBox.add_child(timeLabel);
@@ -121,7 +152,6 @@ export default class LeftPanelExtension extends Extension {
         dmMenu.container.add_style_class_name('left-panel-date-container');
         dmMenu.container.set_width(iconSize);
 
-        this._clockBox = clockBox;
         this._clockDate = dateLabel;
         this._clockTime = timeLabel;
         this._updateClock();
@@ -130,21 +160,20 @@ export default class LeftPanelExtension extends Extension {
             return GLib.SOURCE_CONTINUE;
         });
 
+        const qsParent = qs.container.get_parent();
+        if (qsParent) qsParent.remove_child(qs.container);
         boxContainer.insert_child_at_index(qs.container, 0);
+
+        const dmParent = dmMenu.container.get_parent();
+        if (dmParent) dmParent.remove_child(dmMenu.container);
         if (showAppsIcon.get_parent() === boxContainer)
             boxContainer.insert_child_above(dmMenu.container, showAppsIcon);
         else
             boxContainer.add_child(dmMenu.container);
 
         this._qsContainer = qs.container;
-    }
-
-    _scheduleRetry() {
-        this._retryId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => {
-            this._retryId = 0;
-            this._tryDock();
-            return GLib.SOURCE_REMOVE;
-        });
+        this._dmContainer = dmMenu.container;
+        this._dockDash = dash;
     }
 
     _updateClock() {
@@ -153,17 +182,10 @@ export default class LeftPanelExtension extends Extension {
             const now = GLib.DateTime.new_now_local();
             this._clockDate.text = now.format('%e %b').trim();
             this._clockTime.text = now.format('%H:%M');
-        } catch (e) {
-            logError(e, 'leftpanel clock');
-        }
+        } catch (e) {}
     }
 
     disable() {
-        this._disabled = true;
-        if (this._retryId) {
-            GLib.source_remove(this._retryId);
-            this._retryId = 0;
-        }
         if (this._clockTimerId) {
             GLib.source_remove(this._clockTimerId);
             this._clockTimerId = 0;
@@ -175,12 +197,12 @@ export default class LeftPanelExtension extends Extension {
         } catch (e) {}
 
         try {
-            if (this._dateMenu && this._dateMenu.container)
-                this._dateMenu.container.get_parent()?.remove_child(this._dateMenu.container);
+            if (this._dmContainer)
+                this._dmContainer.get_parent()?.remove_child(this._dmContainer);
         } catch (e) {}
 
         if (global.stage) {
-            try { this._showPanel(); } catch (e) {}
+            try { Main.panel.show(); } catch (e) {}
         }
     }
 }
