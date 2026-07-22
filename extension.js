@@ -142,7 +142,7 @@ export default class LeftPanelExtension extends Extension {
 
             icon.add_style_class_name('left-panel-battery-icon');
             pLabel.add_style_class_name('left-panel-battery-percentage');
-            pLabel.visible = true;
+            pLabel.visible = iconSize >= 20;
 
             const iconParent = icon.get_parent();
             if (iconParent) iconParent.remove_child(icon);
@@ -168,9 +168,16 @@ export default class LeftPanelExtension extends Extension {
         qs.container.add_style_class_name('left-panel-status');
         qs.container.set_width(iconSize);
 
+        const showDate = iconSize >= 36;
         const dateLabel = new St.Label({
             text: '',
             style_class: 'left-panel-date',
+            x_expand: true,
+            x_align: Clutter.ActorAlign.CENTER,
+        });
+        const clockIcon = new St.Icon({
+            icon_name: 'preferences-system-time-symbolic',
+            style_class: 'left-panel-clock-icon',
             x_expand: true,
             x_align: Clutter.ActorAlign.CENTER,
         });
@@ -185,7 +192,10 @@ export default class LeftPanelExtension extends Extension {
             style_class: 'left-panel-clock',
             x_expand: true,
         });
-        clockBox.add_child(dateLabel);
+        if (showDate)
+            clockBox.add_child(dateLabel);
+        else
+            clockBox.add_child(clockIcon);
         clockBox.add_child(timeLabel);
 
         const origChild = dmMenu.get_first_child();
@@ -199,6 +209,9 @@ export default class LeftPanelExtension extends Extension {
 
         this._clockDate = dateLabel;
         this._clockTime = timeLabel;
+        this._clockIcon = clockIcon;
+        this._clockBox = clockBox;
+        this._batteryPercentage = qs._system?._percentageLabel;
         this._updateClock();
         this._clockTimerId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 30, () => {
             this._updateClock();
@@ -236,6 +249,22 @@ export default class LeftPanelExtension extends Extension {
         this._qsContainer.set_width(iconSize);
         if (this._dmContainer)
             this._dmContainer.set_width(iconSize);
+
+        if (this._batteryPercentage)
+            this._batteryPercentage.visible = iconSize >= 20;
+
+        if (this._clockDate) {
+            const showDate = iconSize >= 36;
+            const parent = this._clockDate.get_parent();
+            const iconParent = this._clockIcon?.get_parent();
+            if (showDate) {
+                if (iconParent) iconParent.remove_child(this._clockIcon);
+                if (!parent) this._clockBox?.insert_child_at_index(this._clockDate, 0);
+            } else {
+                if (parent) parent.remove_child(this._clockDate);
+                if (!iconParent) this._clockBox?.insert_child_at_index(this._clockIcon, 0);
+            }
+        }
     }
 
     _updateClock() {
