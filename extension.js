@@ -127,10 +127,36 @@ export default class LeftPanelExtension extends Extension {
         qs._indicators.vertical = true;
         qs._indicators.remove_all_children();
         qs._indicators.add_child(row1);
-        qs._indicators.add_child(qs._system);
 
-        if (qs._system && qs._system._percentageLabel)
-            qs._system._percentageLabel.visible = true;
+        if (qs._system && qs._system._indicator && qs._system._percentageLabel) {
+            const sys = qs._system;
+            const icon = sys._indicator;
+            const pLabel = sys._percentageLabel;
+
+            icon.add_style_class_name('left-panel-battery-icon');
+            pLabel.add_style_class_name('left-panel-battery-percentage');
+            pLabel.visible = true;
+
+            const iconParent = icon.get_parent();
+            if (iconParent) iconParent.remove_child(icon);
+            const labelParent = pLabel.get_parent();
+            if (labelParent) labelParent.remove_child(pLabel);
+
+            const batteryBox = new St.BoxLayout({
+                vertical: true,
+                x_align: Clutter.ActorAlign.CENTER,
+                y_align: Clutter.ActorAlign.CENTER,
+                x_expand: true,
+                style_class: 'left-panel-battery-box',
+            });
+            batteryBox.add_child(icon);
+            batteryBox.add_child(pLabel);
+
+            sys.add_child(batteryBox);
+            qs._indicators.add_child(sys);
+        } else {
+            qs._indicators.add_child(qs._system);
+        }
 
         qs.container.add_style_class_name('left-panel-status');
         qs.container.set_width(iconSize);

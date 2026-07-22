@@ -2,9 +2,18 @@
 .left-panel-date-container {
     background-color: transparent;
     border-radius: 6px;
-    margin: 2px 4px;
-    padding: 4px 2px;
+    margin: 4px 2px;
+    padding: 6px 2px;
     color: #ffffff;
+}
+
+.left-panel-status StBoxLayout {
+    spacing: 6px;
+}
+
+.left-panel-status .power-status {
+    x-align: center;
+    spacing: 6px;
 }
 
 .left-panel-status StIcon,
@@ -39,4 +48,23 @@
 .left-panel-popup {
     -boxpointer-gap: 0px;
     -arrow-rise: 8px;
+}
+
+.left-panel-battery-box {
+    spacing: 2px;
+    -st-halign: center;
+}
+
+.left-panel-battery-icon {
+    icon-size: 22px;
+    color: #ffffff;
+    -st-icon-style: symbolic;
+    icon-shadow: 0px 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+.left-panel-battery-percentage {
+    font-size: 0.7em;
+    font-weight: bold;
+    color: #ffffff;
+    text-shadow: 0px 1px 1px rgba(0, 0, 0, 0.8);
 }
