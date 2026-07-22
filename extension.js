@@ -127,8 +127,11 @@ export default class LeftPanelExtension extends Extension {
         dm.container.add_style_class_name('left-panel-date-container');
 
         if (dm.menu) {
-            dm.menu._side = St.Side.RIGHT;
-            dm.menu._boxPointer.arrowSide = St.Side.RIGHT;
+            const bp = dm.menu._boxPointer;
+            bp._userArrowSide = St.Side.RIGHT;
+            bp._arrowSide = St.Side.RIGHT;
+            dm.menu._arrowSide = St.Side.RIGHT;
+            bp.setPosition(dm.menu.sourceActor, dm.menu._arrowAlignment);
         }
 
         this._clockBox = clockBox;
@@ -150,8 +153,11 @@ export default class LeftPanelExtension extends Extension {
         this._qsContainer = qs.container;
 
         if (qs.menu) {
-            qs.menu._side = St.Side.RIGHT;
-            qs.menu._boxPointer.arrowSide = St.Side.RIGHT;
+            const bp = qs.menu._boxPointer;
+            bp._userArrowSide = St.Side.RIGHT;
+            bp._arrowSide = St.Side.RIGHT;
+            qs.menu._arrowSide = St.Side.RIGHT;
+            bp.setPosition(qs.menu.sourceActor, qs.menu._arrowAlignment);
         }
     }
 
@@ -224,8 +230,11 @@ export default class LeftPanelExtension extends Extension {
         if (this._dateMenu) {
             this._dateMenu.container.remove_style_class_name('left-panel-date-container');
             if (this._dateMenu.menu) {
-                this._dateMenu.menu._side = St.Side.TOP;
-                this._dateMenu.menu._boxPointer.arrowSide = St.Side.TOP;
+                const bp = this._dateMenu.menu._boxPointer;
+                bp._userArrowSide = St.Side.TOP;
+                bp._arrowSide = St.Side.TOP;
+                this._dateMenu.menu._arrowSide = St.Side.TOP;
+                bp.setPosition(this._dateMenu.menu.sourceActor, this._dateMenu.menu._arrowAlignment);
             }
         }
         if (this._quickSettings) {
@@ -250,8 +259,11 @@ export default class LeftPanelExtension extends Extension {
                 this._originalIndicatorsLayout = null;
             }
             if (this._quickSettings.menu) {
-                this._quickSettings.menu._side = St.Side.TOP;
-                this._quickSettings.menu._boxPointer.arrowSide = St.Side.TOP;
+                const bp = this._quickSettings.menu._boxPointer;
+                bp._userArrowSide = St.Side.TOP;
+                bp._arrowSide = St.Side.TOP;
+                this._quickSettings.menu._arrowSide = St.Side.TOP;
+                bp.setPosition(this._quickSettings.menu.sourceActor, this._quickSettings.menu._arrowAlignment);
             }
         }
 
