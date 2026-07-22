@@ -98,29 +98,30 @@ export default class LeftPanelExtension extends Extension {
         if (dmMenu.menu?._boxPointer) {
             dmMenu.menu._boxPointer._userArrowSide = St.Side.LEFT;
             dmMenu.menu._boxPointer.updateArrowSide(St.Side.LEFT);
+            dmMenu.menu._arrowAlignment = 0.5;
             dmMenu.menu._boxPointer.add_style_class_name('left-panel-popup');
         }
         if (qs.menu?._boxPointer) {
             qs.menu._boxPointer._userArrowSide = St.Side.LEFT;
             qs.menu._boxPointer.updateArrowSide(St.Side.LEFT);
+            qs.menu._arrowAlignment = 0.0;
             qs.menu._boxPointer.add_style_class_name('left-panel-popup');
         }
 
-        this._indicatorChildren = [...qs._indicators];
+        if (!qs._network || !qs._volumeOutput || !qs._system) {
+            this._integrated = false;
+            this._retry();
+            return;
+        }
 
         const row1 = new St.BoxLayout({
             x_align: Clutter.ActorAlign.CENTER,
             x_expand: true,
         });
         for (const c of [qs._network, qs._volumeOutput]) {
-            if (c && c.get_parent() === qs._indicators) {
-                qs._indicators.remove_child(c);
-                row1.add_child(c);
-            }
-        }
-        for (const child of this._indicatorChildren) {
-            if (child !== qs._network && child !== qs._volumeOutput && child !== qs._system)
-                child.hide();
+            const parent = c.get_parent();
+            if (parent) parent.remove_child(c);
+            row1.add_child(c);
         }
 
         qs._indicators.vertical = true;
