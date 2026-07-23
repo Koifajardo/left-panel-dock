@@ -75,3 +75,21 @@
     color: #ffffff;
     text-shadow: 0px 1px 1px rgba(0, 0, 0, 0.8);
 }
+
+.left-panel-tray {
+    spacing: 4px;
+    padding: 2px;
+}
+
+.left-panel-tray StButton,
+.left-panel-tray StButton *,
+.left-panel-tray StIcon {
+    icon-size: 22px;
+    color: #ffffff;
+    -st-icon-style: symbolic;
+}
+
+.left-panel-tray StButton:hover {
+    background-color: rgba(255, 255, 255, 0.15);
+    border-radius: 6px;
+}

@@ -167,6 +167,7 @@ export default class LeftPanelExtension extends Extension {
 
         qs.container.add_style_class_name('left-panel-status');
         qs.container.set_width(iconSize);
+        qs.container.y_expand = false;
 
         const showDate = iconSize >= 36;
         const dateLabel = new St.Label({
@@ -206,6 +207,7 @@ export default class LeftPanelExtension extends Extension {
 
         dmMenu.container.add_style_class_name('left-panel-date-container');
         dmMenu.container.set_width(iconSize);
+        dmMenu.container.y_expand = false;
 
         this._clockDate = dateLabel;
         this._clockTime = timeLabel;
@@ -218,9 +220,31 @@ export default class LeftPanelExtension extends Extension {
             return GLib.SOURCE_CONTINUE;
         });
 
+        const rightBox = Main.panel._rightBox;
+        this._trayChildren = [];
+        this._trayContainer = new St.BoxLayout({
+            vertical: !horizontal,
+            x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.FILL,
+            x_expand: true,
+            y_expand: false,
+            style_class: 'left-panel-tray',
+        });
+        this._trayContainer.style = horizontal ? 'spacing: 4px;' : 'spacing: 2px;';
+        if (rightBox) {
+            for (const t of rightBox.get_children()) {
+                if (t === qs.container || t === dmMenu.container)
+                    continue;
+                rightBox.remove_child(t);
+                this._trayContainer.add_child(t);
+                this._trayChildren.push(t);
+            }
+        }
+
         const qsParent = qs.container.get_parent();
         if (qsParent) qsParent.remove_child(qs.container);
         boxContainer.insert_child_at_index(qs.container, 0);
+        boxContainer.insert_child_below(this._trayContainer, qs.container);
 
         const dmParent = dmMenu.container.get_parent();
         if (dmParent) dmParent.remove_child(dmMenu.container);
@@ -232,6 +256,23 @@ export default class LeftPanelExtension extends Extension {
         this._qsContainer = qs.container;
         this._dmContainer = dmMenu.container;
         this._dockDash = dash;
+
+        this._trayPollId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, () => {
+            if (!this._integrated) return GLib.SOURCE_REMOVE;
+            const rb = Main.panel._rightBox;
+            if (rb) {
+                for (const k of rb.get_children()) {
+                    if (k === this._qsContainer || k === this._dmContainer)
+                        continue;
+                    if (this._trayChildren.includes(k))
+                        continue;
+                    rb.remove_child(k);
+                    this._trayContainer?.add_child(k);
+                    this._trayChildren.push(k);
+                }
+            }
+            return GLib.SOURCE_CONTINUE;
+        });
     }
 
     _connectIconSizeChange() {
@@ -249,6 +290,11 @@ export default class LeftPanelExtension extends Extension {
         this._qsContainer.set_width(iconSize);
         if (this._dmContainer)
             this._dmContainer.set_width(iconSize);
+
+        if (this._trayContainer) {
+            this._trayContainer.vertical = !horizontal;
+            this._trayContainer.style = horizontal ? 'spacing: 4px;' : 'spacing: 2px;';
+        }
 
         if (this._batteryPercentage)
             this._batteryPercentage.visible = iconSize >= 20;
@@ -277,6 +323,11 @@ export default class LeftPanelExtension extends Extension {
     }
 
     disable() {
+        if (this._trayPollId) {
+            GLib.source_remove(this._trayPollId);
+            this._trayPollId = 0;
+        }
+
         if (this._iconSizeId && this._dockManager?.settings) {
             this._dockManager.settings.disconnect(this._iconSizeId);
             this._iconSizeId = 0;
@@ -296,6 +347,17 @@ export default class LeftPanelExtension extends Extension {
             if (this._dmContainer)
                 this._dmContainer.get_parent()?.remove_child(this._dmContainer);
         } catch (e) {}
+
+        if (this._trayChildren) {
+            for (const t of this._trayChildren) {
+                try {
+                    const parent = t.get_parent();
+                    if (parent) parent.remove_child(t);
+                    Main.panel._rightBox.add_child(t);
+                } catch (e) {}
+            }
+            this._trayChildren = null;
+        }
 
         if (global.stage) {
             try { Main.panel.show(); } catch (e) {}
